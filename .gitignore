@@ -18,3 +18,5 @@ tools/juego-conduccion/
 tools/juego-nieve/
 tools/monitor-vivo/
 src/idf_component.yml
+tools/ble/diagnostico.txt
+tools/ble/resultados-windows.txt

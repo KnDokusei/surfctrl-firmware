@@ -15,7 +15,7 @@ Bluetooth, un puente para juegos que piden mantener botones apretados y el dise�
 | Ruta | Qué es |
 |---|---|
 | `firmware/` | Firmware ya compilado (`surfctrl-c3_supermini.bin`) y su MD5: lo que se carga por OTA |
-| `tools/ble/surfctrl.py` | Comandos y actualización del firmware por Bluetooth (Linux) |
+| `tools/ble/surfctrl.py` | Comandos y actualización del firmware por Bluetooth (Linux y Windows) |
 | `tools/puente-juegos/puente.py` | Convierte cada SurfCtrl en un mando de Xbox virtual, para juegos que piden mantener un botón (Linux) |
 | `src/`, `include/config.h`, `platformio.ini` | Código del firmware (PlatformIO, Arduino-ESP32); todo lo ajustable está en `config.h` |
 | `test/host/` | Pruebas de la lógica del firmware que corren en el PC |
@@ -184,8 +184,8 @@ cruceta. evdev le pone un `fuzz` de 255 a los ejes: al volver al centro, X puede
 de hasta ~255 (menos del 1 % del rango). En un juego no se nota. No se ha probado en Unity ni en Godot.
 
 **Con teclado.** Para juegos que solo usan teclado, un mapeador convierte los botones y el eje en teclas:
-JoyToKey en Windows o AntiMicroX en Linux. Con 3 controles, el juego tiene que aceptar 3 juegos de teclas
-distintos.
+JoyToKey en Windows (paso a paso en [Windows](#windows-joytokey-y-ota)) o AntiMicroX en Linux. Con 3 controles, el
+juego tiene que aceptar 3 juegos de teclas distintos.
 
 **Juegos que piden mantener un botón** (por ejemplo, acelerar en un juego de carreras): el control solo manda
 pulsos, así que en Linux está `tools/puente-juegos/puente.py`. Por cada SurfCtrl conectado crea un mando de Xbox
@@ -201,7 +201,81 @@ python3 tools/puente-juegos/puente.py            # abrir antes que el juego; Ctr
 
 El usuario tiene que estar en el grupo `input`. Hay perfiles para SuperTuxKart (`--juego stk`, por defecto) y
 para un juego de karts en el navegador (`--juego derrape`); `--ganancia 1.5` llega al tope del stick con 30° en
-vez de 45°. Detalles: `docs/PRUEBAS.md` §7.
+vez de 45°. Detalles: `docs/PRUEBAS.md` §7. El puente es solo para Linux.
+
+## Windows: JoyToKey y OTA
+
+> Estado (17-12-2026): preparado; la prueba en Windows (`docs/PRUEBAS.md` §9) está pendiente.
+
+### Emparejar y comprobar
+
+1. Configuración → Bluetooth y dispositivos → Agregar dispositivo → Bluetooth → `SurfCtrlN`. No pide PIN.
+2. Comprobar que Windows lo ve como gamepad: tecla Windows + R → `joy.cpl` → elegir el SurfCtrl → **Propiedades**.
+   Al inclinar a los lados se mueve la cruz (eje X); en modo gestos, un giro rápido de muñeca enciende el botón 3 o
+   el 4 por un instante, y la cruceta (POV) apunta arriba o abajo. Windows puede mostrar un nombre genérico en vez
+   de `SurfCtrlN`: es normal.
+
+### JoyToKey (teclas desde el control)
+
+[JoyToKey](https://joytokey.net/en/) es shareware: se puede usar sin límites para probar y pide una licencia para
+seguir usándolo. Instalador oficial: <https://joytokey.net/download/JoyToKeySetup_en.exe>.
+
+1. Con los controles encendidos y conectados, abrir JoyToKey. Cada control aparece como una pestaña (Joystick 1, 2,
+   3...), con el nombre del dispositivo.
+2. **Fijar qué control es cada número** (Windows puede cambiar el orden al reiniciar): menú **Settings** →
+   **Configure joysticks** → pestaña **2. Advanced setting for each device** → asignar a cada SurfCtrl su número
+   preferido (por ejemplo SurfCtrl1 → Joystick 1).
+3. En la pestaña de cada joystick, hacer doble clic en una fila de la derecha y apretar la tecla que debe
+   simular:
+
+   | Fila de JoyToKey | Movimiento | Ejemplo jugador 1 | Jugador 2 | Jugador 3 |
+   |---|---|---|---|---|
+   | Stick1: ← | Inclinar a la izquierda | ← | A | J |
+   | Stick1: → | Inclinar a la derecha | → | D | L |
+   | Button 3 | Giro rápido hacia arriba (saltar), modo gestos | ↑ | W | I |
+   | Button 4 | Giro rápido hacia abajo (agacharse), modo gestos | ↓ | S | K |
+   | Stick1: ↑ / ↓ | Inclinar adelante / atrás, solo en modo inclinación (`m1`) | ↑ / ↓ | W / S | I / K |
+
+   En modo gestos no asignar Stick1 ↑ / ↓: el eje Y es una velocidad y daría pulsaciones falsas. En modo
+   inclinación, inclinar hacia adelante es Stick1 ↑.
+4. **Umbral de inclinación:** pestaña **Options** del perfil → **Threshold for input** (también por dispositivo en
+   Configure joysticks → Advanced setting → Threshold for analog input). Es el % de inclinación desde el que la
+   flecha cuenta como apretada: con el control, 100 % = 45°, así que 30 % ≈ 16°.
+5. Los gestos llegan como un toque corto de la tecla (unos 80 ms), igual que apretarla y soltarla rápido. Si un juego
+   necesita la tecla apretada más tiempo, ver [Juegos que piden mantener un
+   botón](#usar-los-controles-en-un-juego) (en Windows no hay puente: el juego tiene que aceptar toques).
+
+### Comandos y OTA en Windows
+
+`surfctrl.py` funciona igual que en Linux (ver [Mantención por Bluetooth](#mantención-por-bluetooth) y
+[OTA](#actualizar-el-firmware-por-ota)); solo cambian la instalación y las rutas.
+
+1. Instalar Python 3.10 o más nuevo desde <https://www.python.org/downloads/> (marcar **Add python.exe to PATH**).
+2. Descargar este repositorio (Code → Download ZIP en GitHub, o `git clone`) y abrir una terminal (PowerShell) en
+   su carpeta.
+3. Una vez:
+
+   ```powershell
+   py -m venv tools\ble\.venv
+   tools\ble\.venv\Scripts\pip install -r tools\ble\requirements.txt
+   ```
+
+4. Con el control emparejado y conectado:
+
+   ```powershell
+   tools\ble\.venv\Scripts\python tools\ble\surfctrl.py --control SurfCtrl1 i
+   tools\ble\.venv\Scripts\python tools\ble\surfctrl.py --control SurfCtrl1 ota firmware\surfctrl-c3_supermini.bin
+   ```
+
+   La OTA, igual que en Linux, dentro de los 2 minutos después de encender el control y de a un control a la vez.
+5. Si algo falla, `tools\ble\.venv\Scripts\python tools\ble\surfctrl.py diagnostico` muestra el sistema, los
+   controles conectados y el estado de cada uno, y lo guarda en `tools\ble\diagnostico.txt` para enviarlo.
+
+Si un control deja de conectarse o `surfctrl.py` no ve su servicio de mantención: Configuración → Bluetooth y
+dispositivos → el SurfCtrl → **Quitar dispositivo**, y volver a emparejarlo.
+
+**PC con dos sistemas (Windows y Linux):** cada sistema genera sus propias claves al emparejar, y el control guarda
+una sola entrada por PC. Al emparejarlo en uno, el otro deja de conectarse hasta volver a emparejarlo allí.
 
 ## Calibración
 
@@ -223,10 +297,10 @@ actualizaciones de firmware.
 ## Mantención por Bluetooth
 
 `tools/ble/surfctrl.py` manda los comandos del control y la actualización del firmware por la misma conexión
-Bluetooth del gamepad, sin cables. **Solo funciona en Linux**: usa detalles de BlueZ para no cortar el gamepad al
-terminar.
+Bluetooth del gamepad, sin cables. Funciona en **Linux y Windows** (en Windows, instalación y rutas en
+[Comandos y OTA en Windows](#comandos-y-ota-en-windows)).
 
-Preparación, una vez:
+Preparación en Linux, una vez:
 
 ```bash
 python3 -m venv tools/ble/.venv && tools/ble/.venv/bin/pip install -r tools/ble/requirements.txt
@@ -266,7 +340,8 @@ hay ventana.
 
 Sin cables y sin compilar, con el binario de `firmware/`:
 
-1. En un PC con Linux, con `surfctrl.py` preparado y el control emparejado con ese PC.
+1. En un PC con Linux o Windows, con `surfctrl.py` preparado y el control emparejado con ese PC (en Windows, las
+   rutas con `\`: [Comandos y OTA en Windows](#comandos-y-ota-en-windows)).
 2. Encender el control y esperar a que el PC lo conecte (~6 s).
 3. **Dentro de los 2 minutos desde que se encendió:**
 
@@ -385,6 +460,7 @@ g++ -std=c++17 -Wall -Isrc test/host/test_vigilante.cpp src/vigilante.cpp -o /tm
 g++ -std=c++17 -Wall -Isrc -Iinclude test/host/test_volante.cpp src/volante.cpp -o /tmp/tvo && /tmp/tvo
 g++ -std=c++17 -Wall -Isrc test/host/test_mantencion.cpp src/mantencion.cpp -o /tmp/tm && /tmp/tm
 g++ -std=c++17 -Wall -Isrc test/host/test_modo.cpp src/modo.cpp -o /tmp/tmo && /tmp/tmo
+tools/ble/.venv/bin/python -m unittest discover -s tools/ble -v   # surfctrl.py: lo que depende del sistema
 ```
 
 Cada una termina en `TODO OK (0 fallas)`.

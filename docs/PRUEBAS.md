@@ -311,3 +311,30 @@ grados sin `fuzz`, leer evdev con `EVIOCSABS` (`fuzz` 0), como en "Lectura de X 
 Probado el 17-12 en `SurfCtrl3` (OTA a MD5 84d87410): en `m0`, 15 gestos (8 saltos, 7 agacharse); en `m1`, Y sostenido
 en +45° hasta 4,4 s y en −45°, sin botones; `m1`/`m0` aceptados por BLE; `c` +2,85 / +2,33 / −2,02 °/s, `z` cero −1,2°
 y cabeceo −0,2°.
+
+## 9. Windows: emparejar, JoyToKey y OTA
+Para comprobar en Windows lo que el README dice en "Windows: JoyToKey y OTA". En un PC con dos sistemas, al
+emparejar en Windows los controles dejan de conectarse en Linux hasta volver a emparejarlos allí (y al revés).
+
+Preparación en Windows:
+1. Descargar el repositorio desde GitHub (Code → Download ZIP) y extraerlo en `C:\` → queda `C:\surfctrl-firmware-main`.
+2. Instalar Python ≥ 3.10 desde python.org con **Add python.exe to PATH**.
+3. En PowerShell, en esa carpeta: `py -m venv tools\ble\.venv` y `tools\ble\.venv\Scripts\pip install -r tools\ble\requirements.txt`.
+4. Anotar lo que pase en `tools\ble\resultados-windows.txt` (un número por prueba, OK o lo que se vio).
+5. Para volver a Linux, usar **Reiniciar** (no Apagar): así Windows no deja la partición hibernada.
+
+### Criterios de aceptación
+| # | Prueba | Resultado esperado |
+|---|---|---|
+| 1 | Emparejar `SurfCtrl1` en Configuración → Bluetooth | Aparece, empareja sin PIN y queda "Conectado" |
+| 2 | `joy.cpl` → Propiedades, inclinar a los lados y hacer gestos | La cruz se mueve con X; los gestos encienden el botón 3 / 4 y la POV arriba / abajo |
+| 3 | `tools\ble\.venv\Scripts\python tools\ble\surfctrl.py diagnostico` | Lista el control "con servicio de mantención", su `i` completo y `Guardado en ...diagnostico.txt` |
+| 4 | Después de 3, volver a `joy.cpl` | El control sigue respondiendo (no se cortó el gamepad) |
+| 5 | Apagar los demás controles, apagar y prender `SurfCtrl1`, y antes de 2 min: `surfctrl.py --control SurfCtrl1 ota firmware\surfctrl-c3_supermini.bin` | Llega a 100 %, `OTA lista ... MD5 verificado`; reconecta solo y `i` muestra la otra partición (`app0` ↔ `app1`) |
+| 6 | Dentro de la ventana que abre el reinicio de 5: `m1`, inclinar adelante/atrás en `joy.cpl`, y `m0` | En `m1` la cruz sube/baja con la inclinación y no hay botones 3/4; en `m0` vuelven los gestos |
+| 7 | JoyToKey: Button 3 → ↑, Button 4 → ↓, Stick1 ← / → → ← / →; abrir el Bloc de notas | Inclinar escribe flechas mientras se mantiene; 10 giros rápidos hacia arriba dan 10 ↑ (ninguno perdido) |
+| 8 | Emparejar los 3 y fijar su número en Settings → Configure joysticks → Advanced setting for each device; cerrar y abrir JoyToKey | Cada SurfCtrl queda en su número y con sus teclas |
+| 9 | `surfctrl.py diagnostico` al final | Los 3 listados con su `i` |
+
+Al volver a Linux: leer `diagnostico.txt` y `resultados-windows.txt` desde la partición de Windows y volver a
+emparejar los controles en Linux (§6, con agente).

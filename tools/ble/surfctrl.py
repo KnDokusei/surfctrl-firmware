@@ -5,28 +5,34 @@ Usa la conexión que el PC ya tiene con el control emparejado como gamepad: no e
 conectado no se anuncia. Los comandos que cambian algo y la OTA solo se aceptan en los primeros 2 min tras
 encender el control (ventana de mantención); `i` y `h`, siempre. Protocolo: src/mantencion.h.
 
-Preparación (una vez, desde la raíz del proyecto):
-    python3 -m venv tools/ble/.venv && tools/ble/.venv/bin/pip install -r tools/ble/requirements.txt
+Funciona en Linux (BlueZ) y en Windows (bleak con WinRT). Preparación (una vez, desde la raíz del proyecto):
+    Linux:    python3 -m venv tools/ble/.venv && tools/ble/.venv/bin/pip install -r tools/ble/requirements.txt
+    Windows:  py -m venv tools\\ble\\.venv  y luego  tools\\ble\\.venv\\Scripts\\pip install -r tools\\ble\\requirements.txt
 
-Uso:
+Uso (en Windows, tools\\ble\\.venv\\Scripts\\python tools\\ble\\surfctrl.py ...):
     tools/ble/.venv/bin/python tools/ble/surfctrl.py i            # estado (incluye el MD5 del firmware)
     tools/ble/.venv/bin/python tools/ble/surfctrl.py z            # cero del volante: control quieto y neutro
     tools/ble/.venv/bin/python tools/ble/surfctrl.py m1           # adelante/atrás = eje Y (inclinación); luego z
     tools/ble/.venv/bin/python tools/ble/surfctrl.py m0           # adelante/atrás = gestos salto/agacharse
     tools/ble/.venv/bin/python tools/ble/surfctrl.py ota firmware/surfctrl-c3_supermini.bin
     tools/ble/.venv/bin/python tools/ble/surfctrl.py escuchar     # lo que imprime el control (Ctrl+C sale)
+    tools/ble/.venv/bin/python tools/ble/surfctrl.py diagnostico  # sistema, controles conectados e i de cada uno
 Con más de un control conectado: --control SurfCtrl2 (nombre) o --control 44:7B:30:88:7F:A6.
 """
 import argparse
 import asyncio
 import hashlib
+import pathlib
+import platform
 import struct
 import sys
 import time
+from importlib.metadata import version
 
 from bleak import BleakAdapter, BleakClient
 from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
+NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"     # servicio de mantención (comandos y registro)
 NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"  # PC -> control: comandos
 NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"  # control -> PC: registro
 OTA_CONTROL = "83060002-4c42-47a4-8a13-ef7b688c1755"
@@ -52,6 +58,7 @@ MAGIA_APP = 0xABCD5432  # esp_app_desc_t, a 32 bytes del inicio de una imagen de
 TROZO_MAX = 244         # datos de una escritura que caben en un solo paquete con DLE (251 - L2CAP - ATT)
 SINCRONIZAR_CADA = 16   # trozos entre lecturas del estado (~4 KB): control de flujo y verificación
 SILENCIO_S = 1.5        # sin texto nuevo por este tiempo, el comando terminó (z mide 1 s antes de responder)
+RUTA_DIAGNOSTICO = pathlib.Path(__file__).resolve().with_name("diagnostico.txt")
 
 
 class Fallo(Exception):
@@ -62,9 +69,27 @@ def error_ota(codigo):
     return ERRORES[codigo] if codigo < len(ERRORES) else f"error {codigo}"
 
 
+def servicio_busqueda(plataforma):
+    """Servicio por el que se reconoce un SurfCtrl conectado: en Windows el HID lo toma el sistema y puede no listarse."""
+    return NUS if plataforma == "win32" else HID
+
+
+def es_surfctrl(nombre):
+    return bool(nombre) and nombre.startswith("SurfCtrl")
+
+
+def solucion_gatt(plataforma, direccion):
+    if plataforma == "win32":
+        return ("Con el firmware nuevo ya cargado: Configuración → Bluetooth y dispositivos → el SurfCtrl → Quitar "
+                "dispositivo, y volver a emparejarlo.")
+    return (f"Con el firmware nuevo ya cargado: bluetoothctl remove {direccion} y volver a emparejarlo con un agente "
+            "(README, Emparejar).")
+
+
 async def buscar(control):
     adaptador = await BleakAdapter.get()
-    conectados = [d for d in await adaptador.get_connected_devices([HID]) if (d.name or "").startswith("SurfCtrl")]
+    conectados = [d for d in await adaptador.get_connected_devices([servicio_busqueda(sys.platform)])
+                  if es_surfctrl(d.name)]
     if control:
         conectados = [d for d in conectados if control.upper() in (d.address.upper(), (d.name or "").upper())]
     if not conectados:
@@ -77,23 +102,32 @@ async def buscar(control):
 
 
 async def soltar(cliente):
-    # No llamar disconnect(): en BlueZ corta el enlace entero (también el gamepad) y, como lo pidió el PC, BlueZ no
-    # lo reconecta solo. Basta con cerrar la conexión de este programa al D-Bus.
+    # Linux: no llamar disconnect(): en BlueZ corta el enlace entero (también el gamepad) y, como lo pidió el PC,
+    # BlueZ no lo reconecta solo. Basta con cerrar la conexión de este programa al D-Bus. Windows: disconnect() solo
+    # cierra la sesión GATT de este programa; el enlace del gamepad lo mantiene el sistema.
     try:
-        await cliente._backend._release_bus()
+        if sys.platform == "win32":
+            await cliente.disconnect()
+        else:
+            await cliente._backend._release_bus()
     except Exception:
         pass
 
 
 class Registro:
-    """Muestra lo que el control imprime por la consola (NUS TX) y recuerda cuándo llegó lo último."""
+    """Muestra lo que el control imprime por la consola (NUS TX), lo guarda y recuerda cuándo llegó lo último."""
 
-    def __init__(self):
+    def __init__(self, eco=True):
         self.ultimo = time.monotonic()
+        self.eco = eco
+        self.texto = ""
 
     def __call__(self, _caracteristica, datos):
-        sys.stdout.write(bytes(datos).decode("utf-8", "replace"))
-        sys.stdout.flush()
+        trozo = bytes(datos).decode("utf-8", "replace")
+        self.texto += trozo
+        if self.eco:
+            sys.stdout.write(trozo)
+            sys.stdout.flush()
         self.ultimo = time.monotonic()
 
     async def esperar_silencio(self, segundos, maximo):
@@ -102,13 +136,59 @@ class Registro:
             await asyncio.sleep(0.05)
 
 
-async def comando(cliente, texto):
-    registro = Registro()
+async def comando(cliente, texto, eco=True):
+    registro = Registro(eco)
     await cliente.start_notify(NUS_TX, registro)
     await cliente.write_gatt_char(NUS_RX, texto.encode(), response=True)
     await registro.esperar_silencio(SILENCIO_S, 10)
     if cliente.is_connected:
         await cliente.stop_notify(NUS_TX)
+    return registro.texto
+
+
+async def diagnostico(control):
+    """Sistema, dispositivos BLE conectados e `i` de cada SurfCtrl; se imprime y se agrega a RUTA_DIAGNOSTICO."""
+    lineas = []
+
+    def anotar(texto=""):
+        print(texto, flush=True)
+        lineas.append(texto)
+
+    anotar(f"=== diagnostico {time.strftime('%Y-%m-%d %H:%M:%S')} ===")
+    anotar(f"Sistema: {platform.platform()} | Python {platform.python_version()} | bleak {version('bleak')}")
+    adaptador = await BleakAdapter.get()
+    # La consulta filtra por servicio y cada sistema lista servicios distintos: se juntan las tres.
+    todos = {}
+    for servicio in ("1801", HID, NUS):
+        for d in await adaptador.get_connected_devices([servicio]):
+            todos.setdefault(d.address.upper(), d)
+    con_nus = {d.address.upper() for d in await adaptador.get_connected_devices([NUS])}
+    anotar(f"Dispositivos BLE conectados: {len(todos)}")
+    for direccion, d in sorted(todos.items()):
+        anotar(f"  {d.name or '(sin nombre)'} ({direccion})"
+               + (" con servicio de mantención" if direccion in con_nus else " sin servicio de mantención"))
+    elegidos = [d for direccion, d in sorted(todos.items()) if es_surfctrl(d.name) and direccion in con_nus
+                and (not control or control.upper() in (direccion, d.name.upper()))]
+    if not elegidos:
+        anotar("Ningún SurfCtrl conectado con el servicio de mantención.")
+    for d in elegidos:
+        anotar(f"--- {d.name}: i")
+        cliente = BleakClient(d)
+        try:
+            await cliente.connect()
+            try:
+                for linea in (await comando(cliente, "i", eco=False)).splitlines():
+                    anotar(f"  {linea}")
+            finally:
+                await soltar(cliente)
+        except Exception as e:  # un control que falla no corta el informe de los demás
+            anotar(f"  error: {type(e).__name__}: {e}")
+    try:
+        with open(RUTA_DIAGNOSTICO, "a", encoding="utf-8") as f:
+            f.write("\n".join(lineas) + "\n\n")
+        print(f"Guardado en {RUTA_DIAGNOSTICO}")
+    except OSError as e:
+        print(f"No se pudo guardar en {RUTA_DIAGNOSTICO}: {e}", file=sys.stderr)
 
 
 async def escuchar(cliente):
@@ -176,6 +256,9 @@ async def ota(cliente, imagen):
 
 
 async def principal(args):
+    if args.accion == "diagnostico":
+        await diagnostico(args.control)
+        return
     imagen = None
     if args.accion == "ota":
         if not args.archivo:
@@ -193,16 +276,16 @@ async def principal(args):
         else:
             await comando(cliente, args.accion)
     except BleakCharacteristicNotFoundError:
-        raise Fallo("El control no muestra el servicio de mantención: tiene un firmware anterior o BlueZ guarda la "
-                    f"tabla GATT vieja. Con el firmware nuevo ya cargado: bluetoothctl remove {dispositivo.address} "
-                    "y volver a emparejarlo.")
+        raise Fallo("El control no muestra el servicio de mantención: tiene un firmware anterior o el sistema guarda "
+                    "la tabla GATT vieja. " + solucion_gatt(sys.platform, dispositivo.address))
     finally:
         await soltar(cliente)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("accion", help="comando de la serie (i, z, Z, c, m0, m1, n1, o, s, h...), ota o escuchar")
+    p.add_argument("accion", help="comando de la serie (i, z, Z, c, m0, m1, n1, o, s, h...), ota, escuchar o "
+                                  "diagnostico")
     p.add_argument("archivo", nargs="?", help="con ota: firmware.bin")
     p.add_argument("--control", help="nombre (SurfCtrl2) o MAC del control, si hay más de uno conectado")
     args = p.parse_args()
