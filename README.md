@@ -275,7 +275,8 @@ Sin cables y sin compilar, con el binario de `firmware/`:
    ```
 
    Tarda unos 10 s (650 KB a ~70 KB/s). Al terminar, el control reinicia con el firmware nuevo y el PC lo
-   reconecta solo.
+   reconecta solo. **Actualizar de a un control, con los demás apagados:** con los 3 conectados al mismo PC la
+   transferencia se hizo mucho más lenta (más de 90 s sin terminar) y no alcanzaba dentro de la ventana.
 4. Comprobar con `surfctrl.py --control SurfCtrl2 i`: `Firmware MD5` tiene que ser el de
    `firmware/surfctrl-c3_supermini.bin.md5`, y la partición cambia (`app0` ↔ `app1`). El número, los
    emparejamientos y la calibración se mantienen.
@@ -418,15 +419,15 @@ Cada una termina en `TODO OK (0 fallas)`.
 
 ## Estado de los controles (17-12-2026)
 
-El firmware de `firmware/` (con los modos) tiene MD5 `84d87410bcb2ba575d3a160c8b7f3dfc`. El anterior,
-`c8a4acfa7e7070252519e448fb001a5e`, no tiene los comandos `m0`/`m1` (equivale al modo gestos): para usar el modo
-inclinación en esos controles, cargarles el firmware nuevo por [OTA](#actualizar-el-firmware-por-ota).
+Los 3 tienen el firmware de `firmware/` (MD5 `84d87410bcb2ba575d3a160c8b7f3dfc`, con los modos), cargado por OTA.
 
-| Control | MAC Bluetooth | Caja | Firmware (MD5) | Modo | Calibración (`c`, `z`) |
-|---|---|---|---|---|---|
-| SurfCtrl1 | 44:7B:30:88:7F:A6 | IP65 | `c8a4acfa` (anterior) | gestos | hecha |
-| SurfCtrl2 | 44:7B:30:85:23:5E | IP65 | `c8a4acfa` (anterior) | gestos | hecha |
-| SurfCtrl3 | 44:7B:30:85:20:B2 | caja impresa | `84d87410` | inclinación (`m1`) | hecha, también el cero adelante/atrás |
+| Control | MAC Bluetooth | Caja | Modo | Calibración (`c`, `z`) |
+|---|---|---|---|---|
+| SurfCtrl1 | 44:7B:30:88:7F:A6 | IP65 | gestos | hecha |
+| SurfCtrl2 | 44:7B:30:85:23:5E | IP65 | gestos | hecha |
+| SurfCtrl3 | 44:7B:30:85:20:B2 | caja impresa | inclinación (`m1`) | hecha, también el cero adelante/atrás |
+
+Para usar el modo inclinación en `SurfCtrl1` o `SurfCtrl2`, enviarles `m1` y después `z`.
 
 ## Problemas frecuentes
 
