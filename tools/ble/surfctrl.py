@@ -11,7 +11,9 @@ Preparación (una vez, desde la raíz del proyecto):
 Uso:
     tools/ble/.venv/bin/python tools/ble/surfctrl.py i            # estado (incluye el MD5 del firmware)
     tools/ble/.venv/bin/python tools/ble/surfctrl.py z            # cero del volante: control quieto y neutro
-    tools/ble/.venv/bin/python tools/ble/surfctrl.py ota .pio/build/c3_supermini/firmware.bin
+    tools/ble/.venv/bin/python tools/ble/surfctrl.py m1           # adelante/atrás = eje Y (inclinación); luego z
+    tools/ble/.venv/bin/python tools/ble/surfctrl.py m0           # adelante/atrás = gestos salto/agacharse
+    tools/ble/.venv/bin/python tools/ble/surfctrl.py ota firmware/surfctrl-c3_supermini.bin
     tools/ble/.venv/bin/python tools/ble/surfctrl.py escuchar     # lo que imprime el control (Ctrl+C sale)
 Con más de un control conectado: --control SurfCtrl2 (nombre) o --control 44:7B:30:88:7F:A6.
 """
@@ -200,7 +202,7 @@ async def principal(args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("accion", help="comando de la serie (i, z, Z, c, n1, o, s, h...), ota o escuchar")
+    p.add_argument("accion", help="comando de la serie (i, z, Z, c, m0, m1, n1, o, s, h...), ota o escuchar")
     p.add_argument("archivo", nargs="?", help="con ota: firmware.bin")
     p.add_argument("--control", help="nombre (SurfCtrl2) o MAC del control, si hay más de uno conectado")
     args = p.parse_args()

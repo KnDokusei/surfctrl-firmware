@@ -261,6 +261,38 @@ int main() {
     CHECK(v.angulo() < 15, "funciona cruzando el desborde de millis()");
   }
 
+  // Cabeceo (modo inclinacion, m1): la misma clase con los ejes de config.h. Gravedad y giroscopio tienen que dar el
+  // mismo signo; si no, el filtro tira el angulo hacia atras mientras se inclina.
+  {
+    auto v = Volante(EJE_PITCH, EJE_VERTICAL, SIGNO_PITCH, VOLANTE_TAU_S, VOLANTE_MAX_GRADOS,
+                     VOLANTE_ZONA_MUERTA_GRADOS, VOLANTE_TOLERANCIA_G);
+    // Gravedad vista por el sensor girado `grados` (regla de la mano derecha) alrededor de EJE_PITCH.
+    auto gravedadGirada = [](float g[3], double grados) {
+      const int i = (EJE_PITCH + 1) % 3, j = (EJE_PITCH + 2) % 3;
+      const double phi = -grados * RAD;
+      float g0[3] = {0, 0, 0};
+      g0[EJE_VERTICAL] = 1;
+      g[EJE_PITCH] = g0[EJE_PITCH];
+      g[i] = (float)(std::cos(phi) * g0[i] - std::sin(phi) * g0[j]);
+      g[j] = (float)(std::sin(phi) * g0[i] + std::cos(phi) * g0[j]);
+    };
+    double peor = 0;
+    uint32_t t = 1000;
+    gravedadGirada(a, 0);
+    v.actualizar(a, 0, t);
+    for (int k = 1; k <= 200; k++) {  // +20 grados/s durante 1 s, en pasos de 5 ms
+      t += 5;
+      const double grados = 20.0 * k / 200;
+      gravedadGirada(a, grados);
+      v.actualizar(a, 20.0f * SIGNO_PITCH, t);
+      peor = std::fmax(peor, std::fabs(v.angulo() - SIGNO_PITCH * grados));
+    }
+    std::printf("       cabeceo: angulo final %.2f, peor desvio %.3f grados\n", v.angulo(), peor);
+    CHECK(cerca(v.angulo(), 20 * SIGNO_PITCH, 1.0) && peor < 1.0,
+          "cabeceo (EJE_PITCH): gravedad y giroscopio coinciden en signo, sigue el angulo");
+    CHECK(v.eje() > 0, "cabeceo positivo (punta arriba con SIGNO_PITCH = 1) -> Y positivo");
+  }
+
   // Captura real del BNO055 (17-11): 5 giros de muneca por lado, subidas/bajadas y reposo.
   {
     std::ifstream f("test/host/datos/captura_bno055_desplazamiento.csv");

@@ -8,6 +8,7 @@
 #include "gesture.h"
 #include "identidad.h"
 #include "mantencion.h"
+#include "modo.h"
 #include "output.h"
 #include "volante.h"
 #if USE_IMU
@@ -26,6 +27,10 @@ static DetectorDesplazamiento detectorDespl(DESPL_UMBRAL_G, DESPL_TAU_GRAVEDAD_S
 #if USE_IMU && VOLANTE
 static Volante volante(EJE_ROLL, EJE_VERTICAL, SIGNO_ROLL, VOLANTE_TAU_S, VOLANTE_MAX_GRADOS,
                        VOLANTE_ZONA_MUERTA_GRADOS, VOLANTE_TOLERANCIA_G);
+// Adelante/atrás como eje (modo inclinación, m1): la misma clase alrededor del eje de cabeceo.
+static Volante cabeceo(EJE_PITCH, EJE_VERTICAL, SIGNO_PITCH, VOLANTE_TAU_S, VOLANTE_MAX_GRADOS,
+                       VOLANTE_ZONA_MUERTA_GRADOS, VOLANTE_TOLERANCIA_G);
+static Modo modo = Modo::Gestos;
 #endif
 static bool verbose = false;
 #if USE_IMU
@@ -41,7 +46,7 @@ static uint8_t mac[6];
 static char nombre[NOMBRE_BLE_MAX + 1];
 static char serie[13];  // vive siempre: la librería guarda el puntero
 static char macStr[18];
-static char pendiente = 0;  // 'n' espera el dígito; 'o' espera la confirmación 's'
+static char pendiente = 0;  // 'n' y 'm' esperan el dígito; 'o' espera la confirmación 's'
 #if USE_IMU
 static bool imuLista = false;  // 'c' antes de iniciar la IMU no tiene qué calibrar
 static bool sesgoGuardado = false;  // el giroscopio usa el sesgo guardado con c, no uno medido al encender
@@ -65,8 +70,21 @@ static void leerCero() {
   Preferences p;
   p.begin("surfctrl", false);
   volante.calibrar(p.getFloat("cero", 0.0f), p.getFloat("gref", 1.0f));
+  cabeceo.calibrar(p.getFloat("cero2", 0.0f), p.getFloat("gref", 1.0f));
   ceroAlEncender = p.getBool("cerop", false);
   p.end();
+}
+
+static void leerModo() {
+  Preferences p;
+  p.begin("surfctrl", false);
+  modo = modoDesdeNvs(p.getUChar("modo", 0));
+  p.end();
+}
+
+static const char* descripcionModo(Modo m) {
+  return m == Modo::Inclinacion ? "Y = inclinacion adelante/atras (+-45 grados), sin botones 3/4 de la IMU"
+                                : "adelante/atras rapido = botones 3/4, Y = velocidad de cabeceo";
 }
 
 static void guardarCeroAlEncender(bool v) {
@@ -167,29 +185,42 @@ static void vigilarBle() {
 static ResultadoCero medirCero() {
   if (!imuLista) { consola.println("IMU aun no lista."); return ResultadoCero::SinMuestras; }
   consola.println("Midiendo el cero: deja el control quieto en su posicion neutra 1 s...");
-  MedidaCero m;
+  // En modo gestos el cabeceo no se usa: su cero no se evalúa ni se guarda (puede tomarse muy cabeceado).
+  const bool conCabeceo = modo == Modo::Inclinacion;
+  MedidaCero m, mCab;
   const uint32_t t0 = millis();
   while (millis() - t0 < VOLANTE_CERO_MS) {
     float a[3];
-    if (imu::leerAcel(a)) m.agregar(volante.gravedad(a), sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]));
+    if (imu::leerAcel(a)) {
+      const float norma = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+      m.agregar(volante.gravedad(a), norma);
+      mCab.agregar(cabeceo.gravedad(a), norma);
+    }
     vigilarBle();
     salida::tick(millis());
     delay(PERIODO_LECTURA_MS);
   }
-  const ResultadoCero r = m.evaluar(VOLANTE_CERO_VARIACION_GRADOS, VOLANTE_CERO_MAX_GRADOS);
+  ResultadoCero r = m.evaluar(VOLANTE_CERO_VARIACION_GRADOS, VOLANTE_CERO_MAX_GRADOS);
+  const MedidaCero* mala = &m;
+  const char* eje = "lateral";
+  if (r == ResultadoCero::Ok && conCabeceo) {
+    r = mCab.evaluar(VOLANTE_CERO_VARIACION_GRADOS, VOLANTE_CERO_MAX_GRADOS);
+    mala = &mCab;
+    eje = "adelante/atras";
+  }
   switch (r) {
     case ResultadoCero::SinMuestras:
       consola.println("No se pudo leer el acelerometro. Revisar con i. No se guardo nada."); return r;
     case ResultadoCero::SeMovio:
-      consola.printf("Se movio durante la medicion (el angulo vario mas de %.0f grados). No se guardo nada: repetir con z.\n",
-                    VOLANTE_CERO_VARIACION_GRADOS);
+      consola.printf("Se movio durante la medicion (el angulo %s vario mas de %.0f grados). No se guardo nada: repetir "
+                    "con z.\n", eje, VOLANTE_CERO_VARIACION_GRADOS);
       return r;
     case ResultadoCero::NormaRara:
       consola.printf("|a| = %.2f g no parece la gravedad (sacudida o sensor danado). No se guardo nada.\n", m.norma());
       return r;
     case ResultadoCero::MuyInclinado:
-      consola.printf("El control esta inclinado %+.1f grados (max %.0f): ponerlo en su posicion neutra y repetir con z. "
-                    "No se guardo nada.\n", m.cero(), VOLANTE_CERO_MAX_GRADOS);
+      consola.printf("El control esta inclinado %+.1f grados %s (max %.0f): ponerlo en su posicion neutra y repetir "
+                    "con z. No se guardo nada.\n", mala->cero(), eje, VOLANTE_CERO_MAX_GRADOS);
       return r;
     case ResultadoCero::Ok: break;
   }
@@ -197,12 +228,15 @@ static ResultadoCero medirCero() {
   p.begin("surfctrl", false);
   p.putFloat("cero", m.cero());
   p.putFloat("gref", m.norma());
+  if (conCabeceo) p.putFloat("cero2", mCab.cero());
   p.putBool("cerop", false);  // un cero recién medido reemplaza al pendiente de Z
   p.end();
   ceroAlEncender = false;
   volante.calibrar(m.cero(), m.norma());
-  consola.printf("Cero guardado: cero %+.1f grados, |a| de reposo %.3f g (%d muestras).\n", m.cero(), m.norma(),
-                m.muestras());
+  cabeceo.calibrar(conCabeceo ? mCab.cero() : cabeceo.cero(), m.norma());
+  consola.printf("Cero guardado: cero %+.1f grados", m.cero());
+  if (conCabeceo) consola.printf(", cabeceo %+.1f grados", mCab.cero());
+  consola.printf(", |a| de reposo %.3f g (%d muestras).\n", m.norma(), m.muestras());
   return r;
 }
 
@@ -236,10 +270,33 @@ static void emitir(Gesto g, const char* origen) {
   salida::gesto(g, t);
 }
 
+// m0 / m1 (ver modo.h): se aplica al tiro y queda en NVS; no cambia el descriptor HID, no hay que re-emparejar.
+static void cambiarModo(char c) {
+#if USE_IMU && VOLANTE
+  Modo nuevo = modo;
+  if (!modoDesdeDigito(c, nuevo)) {
+    consola.println("m debe ir seguido de 0 (gestos) o 1 (inclinacion). No se cambio nada.");
+    return;
+  }
+  Preferences p;
+  p.begin("surfctrl", false);
+  p.putUChar("modo", (uint8_t)nuevo);
+  p.end();
+  modo = nuevo;
+  consola.printf("Modo %s: %s.\n", nombreModo(modo), descripcionModo(modo));
+  if (modo == Modo::Inclinacion && cabeceo.cero() == 0.0f)
+    consola.println("Medir el cero con z, con el control quieto en su posicion neutra.");
+#else
+  (void)c;
+  consola.println("Modo inclinacion no disponible en este firmware (necesita IMU y volante).");
+#endif
+}
+
 static void ayuda() {
   consola.println(F("Comandos: a=izq d=der w=arriba s=abajo  v=ver velocidades on/off  x=captura cruda on/off  "
                     "c=calibrar giroscopio  z=cero del volante  Z=cero al encender sin USB  i=info  h=ayuda\n"
                     "          n1..n9=numero de control (n0 lo borra)  o y luego s=olvidar PCs emparejados\n"
+                    "          m0=adelante/atras como gestos (salto/agacharse)  m1=adelante/atras como eje Y (inclinacion)\n"
                     "Por BLE (tools/ble/surfctrl.py) van los mismos comandos y la OTA; pasados 2 min del encendido, solo i y h."));
 }
 
@@ -273,6 +330,9 @@ static void info() {
   consola.printf("Volante: cero %+.1f grados, |a| de reposo %.3f g%s%s\n", volante.cero(), volante.normaRef(),
                 volante.cero() == 0.0f && volante.normaRef() == 1.0f ? " (sin medir: enviar z)" : "",
                 ceroAlEncender ? " | cero al encender pendiente (Z)" : "");
+  consola.printf("Modo: %s (%s; m0/m1 lo cambia)\n", nombreModo(modo), descripcionModo(modo));
+  if (modo == Modo::Inclinacion)
+    consola.printf("Cabeceo: cero %+.1f grados%s\n", cabeceo.cero(), cabeceo.cero() == 0.0f ? " (sin medir: enviar z)" : "");
 #endif
 #else
   consola.println("desactivada (modo prueba BLE)");
@@ -292,6 +352,11 @@ static void atenderComando(char c, bool porBle) {
     pendiente = 0;
     if (c >= '0' && c <= '9') asignarNumero(c - '0');
     else consola.println("n debe ir seguido de un digito (n1..n9, n0 lo borra). No se cambio nada.");
+    return;
+  }
+  if (pendiente == 'm') {
+    pendiente = 0;
+    cambiarModo(c);
     return;
   }
   if (pendiente == 'o') {  // borrar emparejamientos obliga a re-emparejar en cada PC: se confirma
@@ -315,6 +380,7 @@ static void atenderComando(char c, bool porBle) {
     case 'Z': pedirCeroAlEncender(); break;
 #endif
     case 'n': pendiente = 'n'; break;
+    case 'm': pendiente = 'm'; break;
     case 'o':
       pendiente = 'o';
       consola.println("Borrar todos los PCs emparejados? Enviar s para confirmar; otra tecla cancela.");
@@ -365,6 +431,9 @@ void setup() {
 
   // El BLE parte antes de esperar el monitor y de calibrar: el PC puede ir reconectándose.
   numero = leerNumero();
+#if USE_IMU && VOLANTE
+  leerModo();  // antes de la IMU: i muestra el modo aunque el sensor no responda
+#endif
   esp_read_mac(mac, ESP_MAC_BT);  // la misma dirección que anuncia el BLE
   nombreBle(nombre, sizeof nombre, DEVICE_NAME, numero, mac);  // siempre cabe: static_assert de arriba
   serieDesdeMac(serie, sizeof serie, mac);
@@ -428,20 +497,29 @@ void loop() {
       float a[3];
       const bool hayAcel = (VOLANTE || ARRIBA_ABAJO_DESPLAZAMIENTO || capturaCruda) && imu::leerAcel(a);
 #if VOLANTE
-      if (hayAcel) volante.actualizar(a, roll, ahora);
+      if (hayAcel) {
+        volante.actualizar(a, roll, ahora);
+        cabeceo.actualizar(a, pitch, ahora);  // también en modo gestos: al pasar a m1 ya está al día
+      }
       Gesto gesto = soloVertical(detector.actualizar(roll, pitch, ahora));  // ver gesture.h
       const int16_t ejeX = volante.eje();
+      const int16_t ejeY = elegirEjeY(modo, cabeceo.eje(), escalarEje(pitch, EJES_ESCALA_DPS));
 #else
       Gesto gesto = detector.actualizar(roll, pitch, ahora);
       const int16_t ejeX = escalarEje(roll, EJES_ESCALA_DPS);
+      const int16_t ejeY = escalarEje(pitch, EJES_ESCALA_DPS);
 #endif
 #if ARRIBA_ABAJO_DESPLAZAMIENTO
       gesto = combinar(gesto, hayAcel ? detectorDespl.actualizar(a, ahora) : Gesto::Ninguno);
 #endif
+#if VOLANTE
+      gesto = gestoSegunModo(modo, gesto);  // modo inclinación: adelante/atrás es el eje Y, no salta
+#endif
       if (verbose) {
         Serial.printf("roll %7.1f  pitch %7.1f  (°/s)", roll, pitch);
 #if VOLANTE
-        Serial.printf("  volante %6.1f° -> X %6d", volante.angulo(), ejeX);
+        Serial.printf("  volante %6.1f° -> X %6d  cabeceo %6.1f° -> Y %6d", volante.angulo(), ejeX, cabeceo.angulo(),
+                      ejeY);
 #endif
 #if ARRIBA_ABAJO_DESPLAZAMIENTO
         Serial.printf("  vert %5.2f g", detectorDespl.vertical());
@@ -453,7 +531,7 @@ void loop() {
       if (capturaCruda && hayAcel && (++nCaptura & 1))
         Serial.printf("X %lu %.1f %.1f %.1f %.3f %.3f %.3f\n", (unsigned long)ahora, g[0], g[1], g[2], a[0], a[1], a[2]);
       if (gesto != Gesto::Ninguno) emitir(gesto, "IMU");
-      salida::ejes(ejeX, escalarEje(pitch, EJES_ESCALA_DPS), ahora);
+      salida::ejes(ejeX, ejeY, ahora);
     }
   }
 #else

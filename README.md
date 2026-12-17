@@ -31,25 +31,77 @@ Bluetooth, un puente para juegos que piden mantener botones apretados y el dise�
 3. En el juego, leerlo como gamepad: **eje 0** = volante, **botón índice 2** = ARRIBA (saltar), **botón
    índice 3** = ABAJO (agacharse). Los botones son **pulsos de 80 ms**: hay que detectar cuándo se aprietan, no
    cuánto tiempo están apretados (ver [Usar los controles en un juego](#usar-los-controles-en-un-juego)).
+4. Si el juego necesita adelante/atrás como un eje (por ejemplo, acelerar y frenar inclinando), pasar el control
+   al **modo inclinación** con `surfctrl.py m1` (ver [Modos](#modos-adelanteatrás-como-gestos-o-como-eje)).
 
 ## Qué manda el control
 
-Es un gamepad HID genérico (`VID e502`, `PID bbab`) con 4 botones, 2 ejes y una cruceta (hat).
+Es un gamepad HID genérico (`VID e502`, `PID bbab`) con 4 botones, 2 ejes y una cruceta (hat). Lo que hace el
+movimiento adelante/atrás depende del [modo](#modos-adelanteatrás-como-gestos-o-como-eje) (`m0` por defecto).
 
 | Entrada HID | Qué es | Valores |
 |---|---|---|
 | Eje X | **Volante**: inclinación lateral respecto de la gravedad | −32767..32767 = −45°..+45°. Positivo = inclinado a la derecha. ±3° alrededor del cero no mueven nada (zona muerta). Pasado ±45° queda en el tope |
-| Eje Y | Velocidad de giro en cabeceo (pitch) | −32767..32767 = −500..+500 °/s. 0 = quieto |
-| Botón 3 | **ARRIBA**: giro rápido de muñeca hacia arriba | Pulso: apretado 80 ms y suelto |
-| Botón 4 | **ABAJO**: giro rápido de muñeca hacia abajo | Pulso de 80 ms |
+| Eje Y, modo gestos (`m0`) | Velocidad de giro en cabeceo (pitch) | −32767..32767 = −500..+500 °/s. 0 = quieto |
+| Eje Y, modo inclinación (`m1`) | **Inclinación adelante/atrás** respecto de la gravedad | Igual que X: ±32767 = ±45°, zona muerta ±3°. Positivo = punta hacia arriba; inclinar hacia adelante (punta abajo) da negativo, como empujar un stick hacia adelante |
+| Botón 3 | **ARRIBA**: giro rápido de muñeca hacia arriba | Pulso: apretado 80 ms y suelto. Solo en modo gestos |
+| Botón 4 | **ABAJO**: giro rápido de muñeca hacia abajo | Pulso de 80 ms. Solo en modo gestos |
 | Botones 1 y 2 | IZQUIERDA / DERECHA | Con el volante activo (por defecto) **no salen de los movimientos**: solo con los comandos de prueba `a`/`d`. No usarlos en un juego |
 | Hat (cruceta) | Misma dirección que el gesto, durante el pulso | Arriba/abajo durante 80 ms y vuelve al centro |
 
 - Un gesto se reconoce cuando el giro pasa de **300 °/s** (`GESTO_UMBRAL_DPS` en `config.h`). Tras un gesto hay
   250 ms de bloqueo y el giro de vuelta no cuenta como gesto contrario.
-- Los ejes se envían cada 20 ms y solo cuando cambian: unos 40–50 reportes por segundo.
-- El cero del volante es la posición neutra medida con el comando `z` ([Calibración](#calibración)).
+- Los ejes se envían cada 20 ms y solo cuando cambian: unos 40–50 reportes por segundo. En modo inclinación, con el
+  control quieto dentro de la zona muerta, X e Y no cambian y no se envía nada: es normal.
+- El cero de cada eje es la posición neutra medida con el comando `z` ([Calibración](#calibración)).
 - No hay botones Start/Select.
+
+## Modos: adelante/atrás como gestos o como eje
+
+| Modo | Comando | Adelante/atrás | Eje Y | Botones 3/4 |
+|---|---|---|---|---|
+| Gestos (por defecto) | `m0` | Giro rápido = saltar / agacharse | Velocidad de giro (±500 °/s) | Sí |
+| Inclinación | `m1` | Inclinar = eje analógico, igual que el volante | Ángulo (±45°) | No: un movimiento brusco no salta |
+
+El modo se cambia por Bluetooth, sin cables ni compilar, y queda guardado en el control (sobrevive a apagarlo y a
+actualizar el firmware). Por Bluetooth se acepta en los **primeros 2 minutos después de encender** el control
+(ver [Mantención por Bluetooth](#mantención-por-bluetooth)):
+
+```bash
+tools/ble/.venv/bin/python tools/ble/surfctrl.py --control SurfCtrl2 m1   # adelante/atrás = eje Y
+tools/ble/.venv/bin/python tools/ble/surfctrl.py --control SurfCtrl2 z    # cero de los dos ejes (quieto, neutro)
+tools/ble/.venv/bin/python tools/ble/surfctrl.py --control SurfCtrl2 m0   # volver a saltar/agacharse
+```
+
+- Después de pasar a `m1`, medir el cero con `z` una vez: en modo inclinación `z` mide también el cero
+  adelante/atrás. En modo gestos ese cero no se usa.
+- `i` muestra el modo actual (línea `Modo:`) y, en `m1`, el cero del cabeceo.
+- No cambia la cantidad de ejes ni de botones, así que **no hay que volver a emparejar**.
+- Cada control tiene su propio modo: con 3 controles, cambiarlo en los 3.
+
+## Ajustar la sensibilidad
+
+**En el juego, sin tocar el firmware** (lo más simple):
+
+- **Volante e inclinación:** `axes[0]` (y `axes[1]` en `m1`) llegan de −1 a 1 = ±45°. Multiplicarlos (por ejemplo
+  ×1,5 y recortar a ±1) hace que lleguen al tope con 30°; también se puede agregar una zona muerta o una curva propia.
+- **Gestos con otro umbral:** en modo gestos, `axes[1]` es la velocidad de giro adelante/atrás (±1 = ±500 °/s). El
+  juego puede detectar sus propios saltos con el umbral que quiera (por ejemplo, `axes[1] > 0.4` = 200 °/s) en vez de
+  usar los botones 3/4.
+
+**En el firmware** (`include/config.h`; después [compilar](#compilar) y cargar por
+[OTA](#actualizar-el-firmware-por-ota)):
+
+| Constante | Valor | Qué cambia |
+|---|---|---|
+| `GESTO_UMBRAL_DPS` | 300 | Qué tan rápido hay que girar la muñeca para que cuente como gesto (más bajo = más sensible) |
+| `GESTO_BLOQUEO_MS` | 250 | Tiempo mínimo entre dos gestos |
+| `VOLANTE_MAX_GRADOS` | 45 | Inclinación que lleva X (e Y en `m1`) al tope |
+| `VOLANTE_ZONA_MUERTA_GRADOS` | 3 | Cuánto se puede mover sin que el eje reaccione |
+| `VOLANTE_TAU_S` | 0,3 | Suavizado del ángulo: más corto responde antes, más largo tiembla menos |
+
+Un cambio en el firmware vale para todos los controles a los que se le cargue; los ajustes en el juego, solo para ese
+juego.
 
 ## Emparejar
 
@@ -161,7 +213,8 @@ actualizaciones de firmware.
    solo si de verdad estuvo quieto. Sin esto, el control calibra cada vez que se enciende, y como en ese momento
    suele estar en la mano, el volante queda corrido varios grados (con 25 °/s de error, unos 8°).
 2. **`z`: cero del volante.** Sostener el control quieto en la posición en que se juega y enviar `z`. Mide 1 s; se
-   rechaza si se movió más de 3° o si la posición está a más de 15° de la horizontal.
+   rechaza si se movió más de 3° o si la posición está a más de 15° de la horizontal. En modo inclinación (`m1`)
+   mide también el cero adelante/atrás, con las mismas condiciones.
 3. **`Z`: cero en el próximo encendido.** Si el cable USB inclina el control, enviar `Z`, desconectar el USB,
    dejarlo en la posición neutra y encenderlo con el switch sin tocarlo por 15 s. `Z` de nuevo lo cancela.
 
@@ -193,10 +246,11 @@ hay ventana.
 
 | Comando | Qué hace |
 |---|---|
-| `i` | Estado: nombre, MAC, equipos emparejados, MD5 del firmware y partición, IMU y errores I2C, sesgo del giroscopio, cero del volante |
+| `i` | Estado: nombre, MAC, equipos emparejados, MD5 del firmware y partición, IMU y errores I2C, sesgo del giroscopio, cero del volante, modo |
 | `h` | Ayuda |
+| `m0` / `m1` | Modo gestos / modo inclinación ([Modos](#modos-adelanteatrás-como-gestos-o-como-eje)) |
 | `c` | Calibrar y guardar el sesgo del giroscopio (control quieto) |
-| `z` | Medir y guardar el cero del volante (control quieto en su posición neutra) |
+| `z` | Medir y guardar el cero del volante, y en `m1` también el adelante/atrás (control quieto en su posición neutra) |
 | `Z` | Medir el cero en el próximo encendido sin USB |
 | `n1` ... `n9` | Número del control: se anuncia como `SurfCtrlN` y reinicia. `n0` lo borra |
 | `o` y luego `s` | Olvidar **todos** los equipos emparejados (después hay que olvidarlo también en cada equipo). Otra tecla después de `o` cancela |
@@ -319,7 +373,7 @@ pio run -e c3_supermini
 
 ## Pruebas en el PC
 
-La lógica del firmware (detector de gestos, volante, nombre, conexión, protocolo OTA) no depende de Arduino y
+La lógica del firmware (detector de gestos, volante y cabeceo, modos, nombre, conexión, protocolo OTA) no depende de Arduino y
 se prueba en el PC:
 
 ```bash
@@ -329,6 +383,7 @@ g++ -std=c++17 -Wall -Isrc test/host/test_identidad.cpp src/identidad.cpp -o /tm
 g++ -std=c++17 -Wall -Isrc test/host/test_vigilante.cpp src/vigilante.cpp -o /tmp/tv && /tmp/tv
 g++ -std=c++17 -Wall -Isrc -Iinclude test/host/test_volante.cpp src/volante.cpp -o /tmp/tvo && /tmp/tvo
 g++ -std=c++17 -Wall -Isrc test/host/test_mantencion.cpp src/mantencion.cpp -o /tmp/tm && /tmp/tm
+g++ -std=c++17 -Wall -Isrc test/host/test_modo.cpp src/modo.cpp -o /tmp/tmo && /tmp/tmo
 ```
 
 Cada una termina en `TODO OK (0 fallas)`.
@@ -361,15 +416,17 @@ Cada una termina en `TODO OK (0 fallas)`.
   STL, vistas y G-code para una Ender-3 V3 SE. `python3 hardware/cubierta/probar.py` y
   `python3 hardware/caja/probar.py` revisan choques y medidas (necesitan `openscad`).
 
-## Estado de los controles (16-12-2026)
+## Estado de los controles (17-12-2026)
 
-Los 3 tienen el firmware de `firmware/` (MD5 `c8a4acfa7e7070252519e448fb001a5e`).
+El firmware de `firmware/` (con los modos) tiene MD5 `84d87410bcb2ba575d3a160c8b7f3dfc`. El anterior,
+`c8a4acfa7e7070252519e448fb001a5e`, no tiene los comandos `m0`/`m1` (equivale al modo gestos): para usar el modo
+inclinación en esos controles, cargarles el firmware nuevo por [OTA](#actualizar-el-firmware-por-ota).
 
-| Control | MAC Bluetooth | Caja | Calibración (`c`, `z`) |
-|---|---|---|---|
-| SurfCtrl1 | 44:7B:30:88:7F:A6 | IP65 | hecha |
-| SurfCtrl2 | 44:7B:30:85:23:5E | IP65 | hecha |
-| SurfCtrl3 | 44:7B:30:85:20:B2 | caja impresa | **pendiente** |
+| Control | MAC Bluetooth | Caja | Firmware (MD5) | Modo | Calibración (`c`, `z`) |
+|---|---|---|---|---|---|
+| SurfCtrl1 | 44:7B:30:88:7F:A6 | IP65 | `c8a4acfa` (anterior) | gestos | hecha |
+| SurfCtrl2 | 44:7B:30:85:23:5E | IP65 | `c8a4acfa` (anterior) | gestos | hecha |
+| SurfCtrl3 | 44:7B:30:85:20:B2 | caja impresa | `84d87410` | inclinación (`m1`) | hecha, también el cero adelante/atrás |
 
 ## Problemas frecuentes
 
@@ -378,7 +435,9 @@ Los 3 tienen el firmware de `firmware/` (MD5 `c8a4acfa7e7070252519e448fb001a5e`)
 | El equipo no ve el control al buscar | Está conectado a otro equipo (no se anuncia): apagar el Bluetooth de ese equipo. O está sin batería |
 | Linux no lo empareja por terminal | Falta el agente: `agent NoInputNoOutput` y `default-agent` en `bluetoothctl` |
 | El volante no queda en 0 en reposo | Falta `c` o `z` ([Calibración](#calibración)) |
-| Los gestos no salen, o salen de más | Revisar con `v` las velocidades; el umbral es `GESTO_UMBRAL_DPS` (300 °/s) en `config.h` |
+| Los gestos no salen, o salen de más | Revisar con `i` que esté en modo gestos (`m0`: en `m1` no salen); con `v`, las velocidades; el umbral es `GESTO_UMBRAL_DPS` (300 °/s) en `config.h` |
+| En modo inclinación Y no queda en 0 en reposo | Falta `z` después de pasar a `m1` |
+| `m1` no hace nada | El control tiene el firmware anterior (`i` → `Firmware MD5`): cargarle el de `firmware/` por OTA |
 | Los botones 1 y 2 nunca llegan | Es lo esperado con el volante activo |
 | `i` dice `IMU ... no responde` | Revisar cables: SDA en GPIO6, SCL en GPIO7, alimentación 3V3 |
 | `surfctrl.py` no encuentra el control | Tiene que estar conectado a ese PC (`bluetoothctl info <MAC>` → `Connected: yes`) |

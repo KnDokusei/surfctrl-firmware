@@ -291,3 +291,23 @@ menús, volver) y corre el eje para compensar esa zona muerta: el giro que usa e
 | Pantalla "Elige piloto", gesto ARRIBA en cada control | Cada jugador se une con su control |
 | En carrera | El kart acelera solo, inclinar dobla en proporción, ARRIBA usa el ítem |
 | Kart contra una pared | Gesto ABAJO: retrocede ~1 s y vuelve a acelerar solo |
+
+## 8. Modo inclinación (adelante/atrás como eje)
+Firmware con `src/modo.*` (17-12). Por BLE (`surfctrl.py`), en los 2 min después de encender. Para ver X e Y en
+grados sin `fuzz`, leer evdev con `EVIOCSABS` (`fuzz` 0), como en "Lectura de X en Linux".
+
+### Criterios de aceptación
+| Prueba | Resultado esperado |
+|---|---|
+| `i` con un control recién cargado | `Modo: gestos` (por defecto) |
+| `m1` | `Modo inclinacion: ...`; `i` muestra `Modo: inclinacion` y `Cabeceo: cero` |
+| `m2` o `m` y Enter | `m debe ir seguido de 0 (gestos) o 1 (inclinacion). No se cambio nada.` |
+| `z` en `m1`, control quieto y neutro | `Cero guardado: cero ..., cabeceo ..., ...` |
+| `m1`: inclinar adelante/atrás hasta el tope y sostener | Y llega a ∓32767 y se mantiene mientras está inclinado (es ángulo, no velocidad); vuelve a ~0 |
+| `m1`: giros rápidos adelante/atrás | No salen botones 3/4 |
+| `m0` | Vuelven los gestos (botones 3/4) y Y es la velocidad de giro |
+| Apagar y encender | Queda el último modo |
+
+Probado el 17-12 en `SurfCtrl3` (OTA a MD5 84d87410): en `m0`, 15 gestos (8 saltos, 7 agacharse); en `m1`, Y sostenido
+en +45° hasta 4,4 s y en −45°, sin botones; `m1`/`m0` aceptados por BLE; `c` +2,85 / +2,33 / −2,02 °/s, `z` cero −1,2°
+y cabeceo −0,2°.
