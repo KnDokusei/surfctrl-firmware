@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cubierta del control: prototipo</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #222; }
+  h1 { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 17pt; margin: 0 0 4pt; }
+  h2 { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 12.5pt; margin: 14pt 0 4pt; border-bottom: 1px solid #999; }
+  p { margin: 4pt 0; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0; }
+  th, td { border: 1px solid #aaa; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+  th { background: #e8eef5; }
+  td.aviso { border: 1px solid #c0392b; background: #fdf0ee; padding: 4pt 7pt; }
+  .sub { color: #555; }
+  ol li, ul li { margin: 2pt 0; }
+</style>
+</head>
+<body>
+<h1>Cubierta del control: prototipo para revisar medidas</h1>
+<p class="sub">Impresora Creality, PLA de cualquier color. Antes de imprimir la cubierta definitiva en negro.</p>
+
+<p>Son las <b>mismas piezas</b> de la cubierta final (<i>funda.stl</i> y <i>tapa.stl</i>, versión con tornillos), impresas
+rápido y con menos plástico. La forma es idéntica a la final, así que lo que calce en el prototipo calza en la pieza
+definitiva. Sirve para dos cosas: comprobar que calce en la caja y tomarlo en la mano para ver si el tamaño y la cuenca
+del pulgar van bien.</p>
+
+<table><tr>
+<td style="width:50%"><img width="320" height="240" src="conjunto.png" alt="Conjunto"><br>Conjunto, del lado del USB-C y el switch.</td>
+<td><img width="320" height="240" src="pulgar.png" alt="Extremo del pulgar"><br>Extremo opuesto, con la cuenca del pulgar.</td>
+</tr></table>
+
+<h2>Perfil borrador</h2>
+<p>Partir del perfil de PLA de la impresora con capa de 0,28 (en Creality Print suele llamarse "0.28mm Draft"
+o similar) y revisar estos valores:</p>
+<table>
+<tr><th>Ajuste</th><th>Valor</th><th>Creality Print / Orca</th><th>Cura</th></tr>
+<tr><td>Altura de capa</td><td><b>0,28 mm</b></td><td>Layer height</td><td>Layer Height</td></tr>
+<tr><td>Paredes</td><td><b>2</b></td><td>Wall loops</td><td>Wall Line Count</td></tr>
+<tr><td>Capas arriba y abajo</td><td><b>4</b></td><td>Top / Bottom shell layers</td><td>Top Layers / Bottom Layers</td></tr>
+<tr><td>Relleno</td><td><b>15 %</b> (cuadrícula o giroide)</td><td>Sparse infill density</td><td>Infill Density</td></tr>
+<tr><td>Soportes</td><td><b>No</b></td><td>Enable support</td><td>Generate Support</td></tr>
+<tr><td>Adhesión</td><td><b>Falda, sin brim</b></td><td>Brim type: No brim</td><td>Build Plate Adhesion Type: Skirt</td></tr>
+<tr><td>Pata de elefante</td><td><b>0,15 mm</b></td><td>Elephant foot compensation</td><td>Initial Layer Horizontal Expansion: −0,15</td></tr>
+<tr><td>Escala y giro</td><td><b>100 %, sin rotar</b></td><td colspan="2">Las piezas ya vienen apoyadas en su cara correcta. Al abrirlas deben medir
+  91,5 × 67,4 mm: si salen 25 veces más chicas, el programa las tomó en pulgadas.</td></tr>
+</table>
+<p>Velocidad: la del perfil rápido de la impresora. Las dos piezas caben juntas en la cama de cualquier Creality (220 × 220 mm o más).</p>
+
+<table>
+<tr><th>Impresora</th><th>Tiempo aprox. (funda + tapa)</th><th>PLA</th></tr>
+<tr><td>Ender 3 / Ender 3 V2 / Pro</td><td>~3 h</td><td rowspan="3">~55 g</td></tr>
+<tr><td>Ender 3 V3 / V3 SE / KE</td><td>~1,5 h</td></tr>
+<tr><td>K1 / K1C / K2</td><td>~1 h</td></tr>
+</table>
+<p class="sub">Estimado desde el volumen de las piezas; el laminador da el tiempo exacto.</p>
+
+<h2>Qué revisar</h2>
+<p>No hace falta atornillar: las piezas se calzan a mano. Si se quiere probar con tornillos, los de 16 mm de la caja
+quedan cortos con la cubierta (se necesitan los M3 × 20 de la lista); no forzarlos.</p>
+<ol>
+<li><b>Funda en la base:</b> entra a mano desde el fondo hasta la junta, sin forzar. La caja queda plana sobre el piso,
+  con las cabezas de los 2 tornillos del centro dentro de sus agujeros, y los 4 tapones entran en los agujeros de las
+  esquinas del fondo.</li>
+<li><b>USB-C:</b> el cable del cargador entra hasta el fondo y se enciende el LED del cargador.</li>
+<li><b>Switch:</b> la perilla se ve y se mueve con el dedo a ON y a OFF. La pared del frente queda apoyada en la caja:
+  las cabezas de los tornillos del switch no la empujan hacia afuera.</li>
+<li><b>Tapa:</b> la cubierta entra sobre la tapa de la caja y sus 4 tapones entran en los rebajes de los tornillos.</li>
+<li><b>Indicador:</b> los 4 LEDs se ven por la ranura y el botón se aprieta con el dedo. Medir cuánto queda el botón
+  por debajo de la superficie de la cubierta.</li>
+<li><b>Junta:</b> con las dos piezas puestas, la tapa cierra igual que sin cubierta y la ranura entre las piezas se ve
+  pareja en todo el contorno.</li>
+<li><b>En la mano:</b> tomarlo como al jugar (mano derecha, palma sobre la tapa, pulgar en la cuenca y el canto de la mano
+  en el lado del USB-C) y hacer los gestos. ¿Se siente firme? ¿El pulgar cae en la cuenca? ¿Algo se clava? ¿La palma
+  toca la perilla del switch?</li>
+</ol>
+
+<h2>Qué avisar</h2>
+<table>
+<tr><th>Si pasa esto</th><th>Avisar</th><th>Se corrige</th></tr>
+<tr><td>Queda apretada o suelta en la caja</td><td>Cuál pieza y dónde aprieta</td><td>Holgura, de a 0,05–0,1 mm</td></tr>
+<tr><td>El USB-C o el switch quedan tapados en parte</td><td>Hacia dónde y cuántos mm</td><td>Posición de la abertura</td></tr>
+<tr><td>Un tapón no entra en su rebaje</td><td>Qué esquina</td><td>Separación de las esquinas</td></tr>
+<tr><td>El botón queda más de ~1 mm hundido</td><td>Cuánto</td><td>Se agrega un pulsador impreso</td></tr>
+<tr><td>La cuenca del pulgar no calza</td><td>Más arriba o abajo, más hacia uno o hacia el otro lado, más o menos honda</td><td>Posición y forma de la cuenca</td></tr>
+<tr><td>El tamaño no se siente bien</td><td>Qué sobra o qué falta</td><td>Grosor de las paredes</td></tr>
+</table>
+<table><tr><td class="aviso" bgcolor="#fdf0ee" style="border: 1px solid #c0392b">El prototipo <b>no</b> sirve como cubierta final: con 2 paredes y 15 % de relleno queda más
+débil y áspero. La definitiva se imprime en PLA negro con los ajustes de las instrucciones de la cubierta.</td></tr></table>
+</body>
+</html>

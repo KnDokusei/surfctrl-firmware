@@ -1,0 +1,20 @@
+.pio/
+.vscode/
+__pycache__/
+*.pyc
+.venv/
+
+# Material interno del proyecto: queda en el PC, no va al repositorio
+CLAUDE.md
+.claude/
+docs/superpowers/
+*.xlsx
+result.json
+/cubierta-*.zip
+/cubierta-con-tornillos/
+/proto_cubierta2.gcode
+tools/juego-prueba/
+tools/juego-conduccion/
+tools/juego-nieve/
+tools/monitor-vivo/
+src/idf_component.yml

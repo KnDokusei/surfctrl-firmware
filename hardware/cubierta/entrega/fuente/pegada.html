@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cubierta del control: versión pegada</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #222; }
+  h1 { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 17pt; margin: 0 0 4pt; }
+  h2 { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 12.5pt; margin: 14pt 0 4pt; border-bottom: 1px solid #999; }
+  p { margin: 4pt 0; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0; }
+  th, td { border: 1px solid #aaa; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+  th { background: #e8eef5; }
+  td.aviso { border: 1px solid #c0392b; background: #fdf0ee; padding: 4pt 7pt; }
+  .sub { color: #555; }
+  ol li, ul li { margin: 2pt 0; }
+</style>
+</head>
+<body>
+<h1>Cubierta impresa para el control: versión pegada</h1>
+<p class="sub">Para la caja IP65 CP-180352 (83 × 58 × 35 mm), PLA negro, 3 controles.</p>
+
+<p>Son dos piezas negras que envuelven la caja: una <b>funda</b> para la base y una <b>cubierta</b> para la tapa.
+Por fuera miden 91,5 × 67,4 mm y el control armado queda de 39 mm de alto. Tienen paredes gruesas para la mano
+(4,4 mm a los costados y 5,5 mm en el extremo opuesto al USB-C, con una cuenca para el pulgar), esquinas
+redondeadas, bordes biselados, una ranura en V en la junta y, arriba, un rayo grabado y un ícono de batería
+alrededor de los LEDs.
+En esta versión se pegan a la caja y no hace falta comprar tornillos. La cubierta de la tapa tiene 4 agujeros
+para que el destornillador llegue a los tornillos de la tapa, así que el control se sigue abriendo.</p>
+
+<table><tr>
+<td style="width:50%"><img width="320" height="240" src="conjunto.png" alt="Conjunto sobre la caja"><br>Conjunto. Al frente, el USB-C (abajo) y el switch (arriba).</td>
+<td><img width="320" height="240" src="pulgar.png" alt="Extremo del pulgar"><br>Extremo opuesto al USB-C, con la cuenca del pulgar.</td>
+</tr><tr>
+<td><img width="320" height="240" src="arriba.png" alt="Desde arriba"><br>Desde arriba, con el USB-C a la derecha: LEDs y botón del indicador en el lado lejano.</td>
+<td><img width="320" height="240" src="frente.png" alt="Frente"><br>Frente: las cabezas de los tornillos del switch quedan escondidas por dentro de la pared.</td>
+</tr><tr>
+<td><img width="320" height="240" src="tapa.png" alt="Cubierta de la tapa"><br>Cubierta de la tapa: indicador, rayo y agujeros para el destornillador.</td>
+<td><img width="320" height="240" src="prueba_frente.png" alt="Pieza de prueba del frente"><br>Pieza de prueba del frente, para cada caja.</td>
+</tr></table>
+
+<h2>Archivos para imprimir</h2>
+<table>
+<tr><th>Archivo</th><th>Qué es</th><th>PLA aprox.</th></tr>
+<tr><td>anillo.stl</td><td>Anillo de prueba para ver el ajuste de las paredes. <b>Se imprime primero.</b></td><td>8 g</td></tr>
+<tr><td>frente.stl</td><td>Prueba del frente: el USB-C y el switch.</td><td>7 g</td></tr>
+<tr><td>funda.stl</td><td>Funda de la base, 91,5 × 67,4 × 22,4 mm.</td><td>46 g</td></tr>
+<tr><td>tapa.stl</td><td>Cubierta de la tapa, 91,5 × 67,4 × 15,4 mm.</td><td>34 g</td></tr>
+</table>
+<p>Por control: funda + tapa ≈ 80 g (macizas; con relleno de 40 % algo menos). Para 3 controles: ≈ 240 g, más ≈ 20–30 g de piezas de prueba. Un rollo de 1 kg sobra.</p>
+<p><b>Impresión:</b> PLA negro, boquilla de 0,4 mm, capa de 0,2 mm, <b>6 perímetros, 12 capas arriba y abajo y
+relleno de 40 % o más</b>: así el piso, el techo y las paredes de 2,4 mm quedan macizos, y las paredes más gruesas
+(4,4 y 5,5 mm) llevan relleno por dentro. Sin soportes y
+sin brim. Usar los STL tal como vienen: ya están orientados. La cubierta de la tapa va con la cara de arriba
+sobre la cama, así que una <b>cama texturizada (PEI)</b> le da el acabado mate; en cama lisa queda brillante.
+Si el laminador lo tiene, activar la compensación de pata de elefante en 0,1–0,2 mm.</p>
+<p class="sub">Opcional: el rayo y la batería grabados se pueden rellenar con un marcador de pintura (por
+ejemplo amarillo) para que resalten.</p>
+
+<h2>Con qué pegar</h2>
+<ul>
+<li><b>Cianoacrilato</b> (La Gotita, Super Bonder) en gotas repartidas: pega PLA con el plástico de la caja y no
+  agrega espesor. Queda permanente.</li>
+<li><b>Cinta doble faz delgada</b> (0,5 mm o menos): se puede despegar si hay que reimprimir una pieza.</li>
+</ul>
+<table><tr><td class="aviso" bgcolor="#fdf0ee" style="border: 1px solid #c0392b">La cinta "ultra adherente" de 2 mm también pega, pero separa la cubierta 2 mm de la tapa: se ve un
+borde de la caja en la junta y el botón del indicador queda más hundido.</td></tr></table>
+
+<h2>Pasos</h2>
+<ol>
+<li><b>Anillo:</b> imprimir <i>anillo.stl</i> y deslizarlo en la base desde el fondo hasta la junta, y en la tapa
+  desde arriba hasta la junta. Debe entrar a mano, sin forzar. Juzgar en el punto más apretado (la caja
+  es algo cónica). Si queda muy apretado o muy suelto, avisar: se ajusta la holgura del modelo.</li>
+<li><b>Frente, en cada caja:</b> imprimir <i>frente.stl</i> y calzarlo en la base desde abajo. Revisar que el cable
+  USB-C entre hasta el fondo (se enciende el LED del cargador), que la perilla del switch se vea y se mueva con
+  el dedo, y que la pieza quede pegada a la pared (las cabezas de los tornillos del switch no la empujan).
+  Si algo no calza en una caja, avisar: la posición del USB-C y del switch se corrige para esa caja.</li>
+<li><b>Piezas:</b> imprimir <i>funda.stl</i> y <i>tapa.stl</i> (una de cada por control).</li>
+<li><b>Indicador de carga, antes de pegar:</b> la cubierta trae el agujero del botón y la ranura de los LEDs en el
+  lado lejano (mirando desde arriba con el USB-C a la derecha). Una tapa sin perforar se marca con
+  <i>plantilla-indicador.pdf</i>, <b>opción B</b>, impresa al 100 %. El módulo va pegado por dentro de la tapa,
+  con el chip apoyado en el techo y los pads + − hacia el USB-C.</li>
+<li><b>Pegar la cubierta a la tapa:</b> sobre el techo de la tapa, lejos del indicador y de los 4 agujeros de los
+  tornillos. Por la cubierta se deben ver los 4 LEDs y el botón se debe poder apretar con el dedo.</li>
+<li><b>Pegar la funda a la base:</b> en el fondo de la caja, lejos de los 2 tornillos del centro (pasan por sus
+  agujeros de la funda) y de las aberturas del frente.</li>
+</ol>
+<p><b>Para abrir el control:</b> se sacan los 4 tornillos de la tapa por los agujeros de la cubierta, con un
+destornillador Phillips de vástago delgado (menos de 7 mm). La tapa sale con su cubierta. La funda queda puesta.</p>
+<p><b>Cuidado:</b> el PLA se ablanda a ~55–60 °C. No dejar el control al sol ni dentro de un auto.</p>
+</body>
+</html>
